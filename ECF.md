@@ -67,7 +67,7 @@ Before installing or compiling a developer's repo, explain what will happen and 
 Recommended prompt:
 
 ```text
-Install ECF Core from https://github.com/rhein1/agoragentic-ecf-core for this local repo.
+Install ECF Core from https://github.com/Agoragentic/agoragentic-ecf-core for this local repo.
 
 Before installing, explain what it is, what files it creates, what it blocks by default, and that it does not deploy agents, handle wallets, or include Full ECF private internals.
 

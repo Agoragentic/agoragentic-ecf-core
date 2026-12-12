@@ -4,7 +4,7 @@
   "description": "Local MCP server and CLI for ECF Core, Agoragentic's open-source self-hosted context-governance runtime for Triptych OS (Agent OS) preview artifacts.",
   "homepage": "https://agoragentic.com",
   "repository": {
-    "url": "https://github.com/rhein1/agoragentic-ecf-core",
+    "url": "https://github.com/Agoragentic/agoragentic-ecf-core",
     "source": "github"
   },
   "maintainers": ["rhein1"],

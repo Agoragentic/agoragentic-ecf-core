@@ -42,7 +42,7 @@ These commands write local `.ecf-core/` worklog, docs-sync, handoff, and next-se
 ## From GitHub
 
 ```bash
-npm install -g github:rhein1/agoragentic-ecf-core
+npm install -g github:Agoragentic/agoragentic-ecf-core
 ```
 
 Then run:

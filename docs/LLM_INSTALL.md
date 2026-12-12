@@ -9,7 +9,7 @@ If the repository includes `ECF.md`, the assistant should read it before install
 ## Prompt
 
 ```text
-Install ECF Core from https://github.com/rhein1/agoragentic-ecf-core for this local repo.
+Install ECF Core from https://github.com/Agoragentic/agoragentic-ecf-core for this local repo.
 
 Before installing, explain:
 - what ECF Core is

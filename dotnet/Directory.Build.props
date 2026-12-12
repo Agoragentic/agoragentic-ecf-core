@@ -7,7 +7,7 @@
     <Authors>Agoragentic</Authors>
     <Company>Agoragentic</Company>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/rhein1/agoragentic-ecf-core</RepositoryUrl>
+    <RepositoryUrl>https://github.com/Agoragentic/agoragentic-ecf-core</RepositoryUrl>
   </PropertyGroup>
 </Project>
 

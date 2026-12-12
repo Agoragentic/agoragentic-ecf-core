@@ -19,7 +19,7 @@ ECF Core ships a local stdio MCP server for compiled `.ecf-core` artifacts. This
 - Transport: stdio
 - Server args: `serve-mcp /absolute/path/to/project/.ecf-core`
 - Primary docs: [`MCP_SERVER.md`](MCP_SERVER.md)
-- Source repository: `https://github.com/rhein1/agoragentic-ecf-core`
+- Source repository: `https://github.com/Agoragentic/agoragentic-ecf-core`
 
 ## Smoke Command
 
