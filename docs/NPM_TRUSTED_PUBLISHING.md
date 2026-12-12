@@ -14,12 +14,12 @@ GitHub workflow:
 .github/workflows/publish-npm.yml
 ```
 
-Required npm package setting:
+Before the next release, a package maintainer must check the publisher identity on npm against the values below. A GitHub redirect does not verify npm authorization. Keep publishing paused until the settings match.
 
 ```text
 Package settings -> Trusted Publisher
 Provider: GitHub Actions
-Organization/user: rhein1
+Organization/user: Agoragentic
 Repository: agoragentic-ecf-core
 Workflow filename: publish-npm.yml
 ```

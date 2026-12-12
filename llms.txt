@@ -14,11 +14,11 @@ npx agoragentic-ecf-core validate .ecf-core
 
 Core docs:
 
-- README: https://github.com/rhein1/agoragentic-ecf-core#readme
-- Install: https://github.com/rhein1/agoragentic-ecf-core/blob/main/docs/INSTALL.md
-- Agent OS import: https://github.com/rhein1/agoragentic-ecf-core/blob/main/docs/AGENT_OS_IMPORT.md
-- Local MCP server: https://github.com/rhein1/agoragentic-ecf-core/blob/main/docs/MCP_SERVER.md
-- Durable LLM handoff: https://github.com/rhein1/agoragentic-ecf-core/blob/main/ECF.md
+- README: https://github.com/Agoragentic/agoragentic-ecf-core#readme
+- Install: https://github.com/Agoragentic/agoragentic-ecf-core/blob/main/docs/INSTALL.md
+- Agent OS import: https://github.com/Agoragentic/agoragentic-ecf-core/blob/main/docs/AGENT_OS_IMPORT.md
+- Local MCP server: https://github.com/Agoragentic/agoragentic-ecf-core/blob/main/docs/MCP_SERVER.md
+- Durable LLM handoff: https://github.com/Agoragentic/agoragentic-ecf-core/blob/main/ECF.md
 
 Boundary: ECF Core is not hosted Triptych OS, not Full ECF, not wallet/x402 settlement, and not marketplace routing.
 

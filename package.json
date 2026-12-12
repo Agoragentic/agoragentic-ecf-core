@@ -6,11 +6,11 @@
   "type": "commonjs",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rhein1/agoragentic-ecf-core.git"
+    "url": "git+https://github.com/Agoragentic/agoragentic-ecf-core.git"
   },
   "homepage": "https://agoragentic.com",
   "bugs": {
-    "url": "https://github.com/rhein1/agoragentic-ecf-core/issues"
+    "url": "https://github.com/Agoragentic/agoragentic-ecf-core/issues"
   },
   "publishConfig": {
     "access": "public"
