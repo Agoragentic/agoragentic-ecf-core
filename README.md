@@ -1,6 +1,6 @@
 # ECF Core
 
-![ECF Core — source-preserving context governance for coding agents](docs/images/ecf-core-product-hero.svg)
+![ECF Core — Compile context. Keep the sources attached.](docs/images/ecf-core-hero.webp)
 
 [![npm](https://img.shields.io/npm/v/agoragentic-ecf-core)](https://www.npmjs.com/package/agoragentic-ecf-core)
 [![CI](https://github.com/Agoragentic/agoragentic-ecf-core/actions/workflows/ci.yml/badge.svg)](https://github.com/Agoragentic/agoragentic-ecf-core/actions/workflows/ci.yml)
