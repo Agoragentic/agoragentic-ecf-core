@@ -37,6 +37,19 @@ try
     Require(Id(peer.DeploymentPreview) == identity, "root-independent inputs must share the .NET compilation ID");
     var mismatched = set with { Manifest = set.Manifest! with { CompilationId = "cmp_" + new string('0', 64) } };
     Require(!EcfArtifactValidator.Validate(mismatched).Ok, "a mismatched manifest ID must be rejected");
+    foreach (var badId in new[] { "", "cmp_bad", "cmp_" + new string('A', 64), identity + "\n", "xxx_" + identity[4..] })
+    {
+        var malformed = set with
+        {
+            Manifest = set.Manifest! with { CompilationId = badId },
+            DeploymentPreview = set.DeploymentPreview! with { CompilationId = badId },
+            AgentOsHarness = set.AgentOsHarness! with { CompilationId = badId },
+            AgentOsImport = set.AgentOsImport! with { CompilationId = badId },
+        };
+        Require(!EcfArtifactValidator.Validate(malformed).Ok, "equal but invalid compilation IDs must be rejected");
+        var previewOnly = malformed with { Manifest = null, AgentOsHarness = null, AgentOsImport = null };
+        Require(!EcfArtifactValidator.Validate(previewOnly).Ok, "a single preview must have a valid compilation ID");
+    }
 }
 finally
 {

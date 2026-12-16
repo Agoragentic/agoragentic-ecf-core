@@ -23,13 +23,13 @@ public sealed class DotNetContextCompiler
     public async Task<EcfArtifactSet> CompileAsync(string projectRoot, bool emitAgentOs, CancellationToken cancellationToken = default)
     {
         var root = Path.GetFullPath(projectRoot);
-        var records = Scan(root)
+        var records = await Task.Run(() => Scan(root)
             .OrderBy(record => record.Path, StringComparer.Ordinal)
             .ThenBy(record => record.Id, StringComparer.Ordinal)
             .ThenBy(record => record.Type, StringComparer.Ordinal)
             .ThenBy(record => record.Classification, StringComparer.Ordinal)
             .ThenBy(record => record.Summary, StringComparer.Ordinal)
-            .ToArray();
+            .ToArray(), cancellationToken).ConfigureAwait(false);
         var allowed = records.Where(record => record.Classification == "allowed").ToArray();
         var reviewRequired = records.Where(record => record.Classification == "review_required").ToArray();
         var sources = allowed.Select(ToContextSource).ToArray();

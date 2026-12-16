@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Agoragentic.EcfCore.Artifacts;
 using Agoragentic.EcfCore.IO;
 
@@ -142,10 +143,11 @@ public static class EcfArtifactValidator
         if (artifacts.DeploymentPreview is not null) ids.Add(("deployment-preview", artifacts.DeploymentPreview.CompilationId));
         if (artifacts.AgentOsHarness is not null) ids.Add(("agent-os-harness", artifacts.AgentOsHarness.CompilationId));
         if (artifacts.AgentOsImport is not null) ids.Add(("agent-os-import", artifacts.AgentOsImport.CompilationId));
-        if (ids.Count <= 1) return;
-        if (ids.Any(item => string.IsNullOrWhiteSpace(item.Value)))
+        // Legacy manifests without an Agent OS artifact have no preview ID requirement.
+        if (ids.Count == 0 || (ids.Count == 1 && ids[0].Name == "manifest")) return;
+        if (ids.Any(item => item.Value is null || !Regex.IsMatch(item.Value, @"\Acmp_[0-9a-f]{64}\z")))
         {
-            errors.Add("Agent OS artifacts must contain a non-empty compilation_id.");
+            errors.Add("Agent OS artifacts must contain a compilation_id with cmp_ and 64 lowercase hexadecimal digits.");
             return;
         }
         var expected = ids[0].Value!;
