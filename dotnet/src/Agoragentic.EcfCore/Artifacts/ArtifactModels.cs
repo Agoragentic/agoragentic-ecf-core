@@ -164,6 +164,9 @@ public sealed record HandoffPolicy
 
 public sealed record DeploymentPreview
 {
+    [JsonPropertyName("compilation_id")]
+    public string CompilationId { get; init; } = string.Empty;
+
     [JsonPropertyName("schema_version")]
     public string SchemaVersion { get; init; } = "ecf-core.deployment-preview.v1";
 
@@ -221,6 +224,9 @@ public sealed record PreviewArtifacts
 
 public sealed record EcfManifest
 {
+    [JsonPropertyName("compilation_id")]
+    public string CompilationId { get; init; } = string.Empty;
+
     [JsonPropertyName("schema_version")]
     public string SchemaVersion { get; init; } = "ecf-core.manifest.v1";
 
@@ -275,6 +281,9 @@ public sealed record AgentOsHandoff
 
 public sealed record AgentOsHarness
 {
+    [JsonPropertyName("compilation_id")]
+    public string CompilationId { get; init; } = string.Empty;
+
     [JsonPropertyName("schema_version")]
     public string SchemaVersion { get; init; } = "ecf-core.agent-os-harness.v1";
 
@@ -332,6 +341,9 @@ public sealed record HarnessBoundary
 
 public sealed record AgentOsImport
 {
+    [JsonPropertyName("compilation_id")]
+    public string CompilationId { get; init; } = string.Empty;
+
     [JsonPropertyName("schema_version")]
     public string SchemaVersion { get; init; } = "ecf-core.agent-os-import.v1";
 

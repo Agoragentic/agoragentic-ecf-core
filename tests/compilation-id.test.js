@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { compileProject, validateCompiledArtifacts, inspectAgentOsPreview } = require('../src');
+const { buildDeploymentPreview, buildAgentOsHarness, buildAgentOsImport, compileProject, validateCompiledArtifacts, inspectAgentOsPreview } = require('../src');
+const { CustomKeywordAdapter } = require('../examples/custom-adapter/custom-keyword-adapter');
 
 test('compiled preview tracks source changes, stable rebuilds and mixed generations', async t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'compile-evidence-'));
@@ -18,6 +19,27 @@ test('compiled preview tracks source changes, stable rebuilds and mixed generati
     fs.writeFileSync(file('docs/remove.md'), 'obsolete');
     const original = await compile();
     assert.match(original.manifest.compilation_id, /^cmp_[0-9a-f]{64}$/);
+    assert.equal(original.deploymentPreview.compilation_id, original.manifest.compilation_id);
+    assert.equal(original.agentOsHarness.compilation_id, original.manifest.compilation_id);
+    assert.equal(original.agentOsImport.compilation_id, original.manifest.compilation_id);
+    const manifestlessPreview = buildDeploymentPreview({
+        contextPacket: original.contextPacket,
+        sourceMap: original.sourceMap,
+        config: original.config,
+    });
+    assert.equal(manifestlessPreview.compilation_id, original.manifest.compilation_id);
+    assert.match(manifestlessPreview.compilation_id, /^cmp_[0-9a-f]{64}$/);
+    assert.equal(buildAgentOsHarness({ deploymentPreview: manifestlessPreview }).compilation_id, manifestlessPreview.compilation_id);
+    assert.equal(buildAgentOsImport({ deploymentPreview: manifestlessPreview }).compilation_id, manifestlessPreview.compilation_id);
+    assert.throws(() => buildDeploymentPreview({
+        contextPacket: original.contextPacket,
+        sourceMap: original.sourceMap,
+        config: original.config,
+        compilation_id: 'cmp_' + '0'.repeat(64),
+    }), /does not match the derived source evidence/);
+    for (const artifact of [manifestlessPreview, buildAgentOsHarness({ deploymentPreview: manifestlessPreview }), buildAgentOsImport({ deploymentPreview: manifestlessPreview })]) {
+        assert.match(JSON.parse(JSON.stringify(artifact)).compilation_id, /^cmp_[0-9a-f]{64}$/);
+    }
     assert.equal(original.manifest.source_changes.status, 'unknown');
     const same = await compile();
     assert.equal(same.manifest.compilation_id, original.manifest.compilation_id);
@@ -70,6 +92,66 @@ test('preview rejects duplicate source ids and unbound project roots', async t =
     compilation.project_root = path.dirname(root);
     fs.writeFileSync(compilationPath, JSON.stringify(compilation));
     assert.equal(validateCompiledArtifacts(outDir).ok, false);
+});
+
+test('repeated Markdown headings receive stable distinct section IDs', async t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'compile-repeated-headings-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(root, 'README.md'), '## Examples\nfirst\n\n## Examples\nsecond\n');
+    const result = await compileProject({ projectRoot: root, emitAgentOs: true });
+    const paths = result.sourceManifest.entries.filter(entry => entry.type === 'markdown_section').map(entry => entry.path);
+    assert.deepEqual(paths, ['README.md#examples', 'README.md#examples-1']);
+    assert.equal(validateCompiledArtifacts(path.join(root, '.ecf-core')).ok, true);
+});
+
+test('heading suffixes remain unique when a literal suffixed heading is interleaved', async t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'compile-heading-permutations-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    for (const [index, headings] of [
+        ['## Examples', '## Examples', '## Examples-1'],
+        ['## Examples', '## Examples-1', '## Examples'],
+    ].entries()) {
+        const project = path.join(root, `case-${index}`);
+        fs.mkdirSync(project);
+        fs.writeFileSync(path.join(project, 'README.md'), headings.map((heading, n) => `${heading}\nentry ${n}`).join('\n\n'));
+        const result = await compileProject({ projectRoot: project, emitAgentOs: true });
+        const paths = result.sourceManifest.entries.filter(entry => entry.type === 'markdown_section').map(entry => entry.path);
+        assert.equal(new Set(paths).size, paths.length);
+        assert.equal(paths.filter(pathname => pathname === 'README.md#examples-1').length, 1);
+        assert.equal(validateCompiledArtifacts(path.join(project, '.ecf-core')).ok, true);
+    }
+});
+
+test('virtual custom-adapter records validate without filesystem lookup', async t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'compile-virtual-adapter-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(root, 'README.md'), 'adapter fixture');
+    const result = await compileProject({
+        projectRoot: root,
+        emitAgentOs: true,
+        adapters: [new CustomKeywordAdapter(['virtual context'])],
+    });
+    assert.equal(result.sourceManifest.entries.find(entry => entry.type === 'custom_keyword').provenance.virtual, true);
+    assert.equal(validateCompiledArtifacts(path.join(root, '.ecf-core')).ok, true);
+});
+
+test('freshness hashes the same UTF-8 text representation as compilation', async t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'compile-invalid-utf8-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(root, 'README.md'), Buffer.from([0x23, 0x20, 0x65, 0x2d, 0x80, 0x0a]));
+    await compileProject({ projectRoot: root, emitAgentOs: true });
+    const validation = validateCompiledArtifacts(path.join(root, '.ecf-core'));
+    assert.equal(validation.ok, true, JSON.stringify(validation.errors));
+});
+
+test('external compilation output remains bound and validates', async t => {
+    const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'compile-external-output-'));
+    const root = path.join(parent, 'project'), outDir = path.join(parent, 'artifacts');
+    fs.mkdirSync(root); t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(root, 'README.md'), 'external output');
+    await compileProject({ projectRoot: root, outDir, emitAgentOs: true });
+    const validation = validateCompiledArtifacts(outDir);
+    assert.equal(validation.ok, true, JSON.stringify(validation.errors));
 });
 
 test('compile excludes generated Harness context imports but keeps other .agoragentic files', async t => {

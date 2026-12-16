@@ -62,6 +62,8 @@ public static class EcfArtifactValidator
             RequireNoPrivateRuntime(artifacts.AgentOsHarness.Boundary, errors);
         }
 
+        RequireMatchingCompilationIds(artifacts, errors);
+
         if (artifacts.ContextPacket.Sources.Count == 0)
         {
             warnings.Add("Context packet has no allowed sources.");
@@ -130,6 +132,29 @@ public static class EcfArtifactValidator
         if (boundary.IncludesMarketplaceRouting)
         {
             errors.Add("agent-os-harness must not include marketplace routing.");
+        }
+    }
+
+    private static void RequireMatchingCompilationIds(EcfArtifactSet artifacts, ICollection<string> errors)
+    {
+        var ids = new List<(string Name, string? Value)>();
+        if (artifacts.Manifest is not null) ids.Add(("manifest", artifacts.Manifest.CompilationId));
+        if (artifacts.DeploymentPreview is not null) ids.Add(("deployment-preview", artifacts.DeploymentPreview.CompilationId));
+        if (artifacts.AgentOsHarness is not null) ids.Add(("agent-os-harness", artifacts.AgentOsHarness.CompilationId));
+        if (artifacts.AgentOsImport is not null) ids.Add(("agent-os-import", artifacts.AgentOsImport.CompilationId));
+        if (ids.Count <= 1) return;
+        if (ids.Any(item => string.IsNullOrWhiteSpace(item.Value)))
+        {
+            errors.Add("Agent OS artifacts must contain a non-empty compilation_id.");
+            return;
+        }
+        var expected = ids[0].Value!;
+        foreach (var item in ids.Skip(1))
+        {
+            if (!StringComparer.Ordinal.Equals(expected, item.Value))
+            {
+                errors.Add($"{item.Name} compilation_id does not match {ids[0].Name}.");
+            }
         }
     }
 }
