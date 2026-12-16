@@ -297,6 +297,12 @@ function isGeneratedEcfArtifactPath(relativePath) {
         || normalized.startsWith('.micro-ecf/');
 }
 
+function isGeneratedHarnessContextPath(relativePath) {
+    const normalized = normalizeArtifactPath(relativePath);
+    return normalized === '.agoragentic/context-imports'
+        || normalized.startsWith('.agoragentic/context-imports/');
+}
+
 function walkFiles(root, config, dir = root, output = [], state = null) {
     let entries = [];
     try {
@@ -310,8 +316,12 @@ function walkFiles(root, config, dir = root, output = [], state = null) {
         const fullPath = path.join(dir, entry.name);
         const relativePath = normalizePath(path.relative(root, fullPath));
         if (entry.isDirectory()) {
-            if (shouldSkipDirectory(relativePath, config) || isNestedGitRepository(root, fullPath)) {
-                if (state && isGeneratedEcfArtifactPath(relativePath)) {
+            const generatedArtifact = isGeneratedEcfArtifactPath(relativePath)
+                || isGeneratedHarnessContextPath(relativePath);
+            if (shouldSkipDirectory(relativePath, config)
+                || isNestedGitRepository(root, fullPath)
+                || generatedArtifact) {
+                if (state && generatedArtifact) {
                     state.generatedArtifactsExcluded = (state.generatedArtifactsExcluded || 0) + 1;
                     state.generatedArtifactPaths = state.generatedArtifactPaths || [];
                     state.generatedArtifactPaths.push(relativePath);

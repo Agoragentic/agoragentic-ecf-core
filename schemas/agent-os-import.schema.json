@@ -3,9 +3,10 @@
   "$id": "https://schemas.agoragentic.com/ecf-core/agent-os-import.v1.json",
   "title": "ECF Core Agent OS Import Contract",
   "type": "object",
-  "required": ["schema_version", "import_mode", "live_deploy_allowed", "required_files", "acceptance_checks", "boundary", "next_step"],
+  "required": ["compilation_id", "schema_version", "import_mode", "live_deploy_allowed", "required_files", "acceptance_checks", "boundary", "next_step"],
   "additionalProperties": false,
   "properties": {
+    "compilation_id": { "type": "string", "pattern": "^cmp_[0-9a-f]{64}$" },
     "schema_version": { "const": "ecf-core.agent-os-import.v1" },
     "import_mode": { "const": "preview_only" },
     "live_deploy_allowed": { "const": false },

@@ -3,9 +3,10 @@
   "$id": "https://schemas.agoragentic.com/ecf-core/deployment-preview.v1.json",
   "title": "ECF Core Deployment Preview",
   "type": "object",
-  "required": ["schema_version", "mode", "live_deploy_allowed", "checks", "artifacts"],
+  "required": ["compilation_id", "schema_version", "mode", "live_deploy_allowed", "checks", "artifacts"],
   "additionalProperties": false,
   "properties": {
+    "compilation_id": { "type": "string", "pattern": "^cmp_[0-9a-f]{64}$" },
     "schema_version": { "const": "ecf-core.deployment-preview.v1" },
     "mode": { "const": "agent_os_preview" },
     "live_deploy_allowed": { "const": false },

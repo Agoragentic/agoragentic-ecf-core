@@ -108,12 +108,14 @@ function inspectAgentOsPreview(artifactDir) {
         && deploymentPreview?.live_deploy_allowed === false;
     if (!boundarySafe) errors.push('Agent OS import boundary is not preview-only');
 
+    const compilation = require('./compile').inspectCompilation(resolvedDir, errors, true);
     const command = previewCommand(resolvedDir);
     const nextStep = errors.length === 0
         ? command
         : `Fix the reported ECF Core artifact errors, rerun ecf-core compile . --agent-os, then run: ${command}`;
     return {
         schema_version: 'ecf-core.agent-os-preview-check.v1',
+        ...compilation,
         ok: errors.length === 0,
         artifact_dir: resolvedDir,
         import_mode: agentOsImport?.import_mode || null,

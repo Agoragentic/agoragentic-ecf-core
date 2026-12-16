@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use ECF Core, please cite this repository."
 title: "ECF Core"
-version: "1.5.1"
-date-released: "2026-07-22"
+version: "1.5.2"
+date-released: "2026-12-15"
 url: "https://github.com/Agoragentic/agoragentic-ecf-core"
 repository-code: "https://github.com/Agoragentic/agoragentic-ecf-core"
 license: "Apache-2.0"

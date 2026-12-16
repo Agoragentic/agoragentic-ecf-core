@@ -93,6 +93,22 @@ cat .ecf-core/evidence-units.json
 
 Success means the artifacts exist, allowed sources retain provenance, blocked paths remain blocked, and evaluation reports do not invent evidence.
 
+### See what changed between compiles
+
+After a second compile, `manifest.json` records the stable `compilation_id` and a source comparison. The preview check exposes the same comparison so a reviewer can see added, removed, and modified paths before any handoff.
+
+See the [synthetic compile comparison](docs/COMPARING_COMPILES.md) for a
+copyable add/move/delete example, including citation-to-hash checks and the
+expected preview output.
+
+```bash
+ecf-core compile . --agent-os
+ecf-core agent-os-preview .ecf-core
+node -e "const m=require('./.ecf-core/manifest.json'); console.log(JSON.stringify({compilation_id:m.compilation_id,source_changes:m.source_changes},null,2))"
+```
+
+The comparison is local evidence. It does not prove a remote merge, deployment, or runtime activity.
+
 ## Local MCP
 
 Generate client configuration and serve the compiled context locally:
