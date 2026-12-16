@@ -158,7 +158,7 @@ test('generation switch after response computation discards the response', async
 
 test('hashes the actual consumed buffer even if an artifact is restored before post-inspection', async t => {
   const root = fixture(t), generation = await compileFresh(root);
-  const file = path.join(root, '.ecf-core/fresh', generation.generation, 'context-packet.json');
+  const file = path.join(fs.realpathSync(root), '.ecf-core/fresh', generation.generation, 'context-packet.json');
   stableTime(file);
   const bytes = fs.readFileSync(file), stat = fs.statSync(file);
   const originalOpen = fs.openSync, originalClose = fs.closeSync;

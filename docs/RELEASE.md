@@ -35,10 +35,10 @@ Publishing this package does not publish Agent OS, Router, marketplace, settleme
 
 After the release PR is reviewed, approved, and merged, create a GitHub release whose tag exactly matches `v<package.json version>`. The tokenless `publish-npm.yml` workflow verifies the tag, runs `npm ci` plus `npm run release:dry`, and publishes with npm provenance.
 
-For 1.5.1, the exact tag is:
+For 1.5.2, the exact tag is:
 
 ```bash
-v1.5.1
+v1.5.2
 ```
 
 Do not publish from a local npm token or create the tag before the reviewed release commit is on `main`.

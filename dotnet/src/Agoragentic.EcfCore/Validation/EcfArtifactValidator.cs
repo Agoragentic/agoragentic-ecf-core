@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Agoragentic.EcfCore.Artifacts;
 using Agoragentic.EcfCore.IO;
 
@@ -61,6 +62,8 @@ public static class EcfArtifactValidator
         {
             RequireNoPrivateRuntime(artifacts.AgentOsHarness.Boundary, errors);
         }
+
+        RequireMatchingCompilationIds(artifacts, errors);
 
         if (artifacts.ContextPacket.Sources.Count == 0)
         {
@@ -130,6 +133,30 @@ public static class EcfArtifactValidator
         if (boundary.IncludesMarketplaceRouting)
         {
             errors.Add("agent-os-harness must not include marketplace routing.");
+        }
+    }
+
+    private static void RequireMatchingCompilationIds(EcfArtifactSet artifacts, ICollection<string> errors)
+    {
+        var ids = new List<(string Name, string? Value)>();
+        if (artifacts.Manifest is not null) ids.Add(("manifest", artifacts.Manifest.CompilationId));
+        if (artifacts.DeploymentPreview is not null) ids.Add(("deployment-preview", artifacts.DeploymentPreview.CompilationId));
+        if (artifacts.AgentOsHarness is not null) ids.Add(("agent-os-harness", artifacts.AgentOsHarness.CompilationId));
+        if (artifacts.AgentOsImport is not null) ids.Add(("agent-os-import", artifacts.AgentOsImport.CompilationId));
+        // Legacy manifests without an Agent OS artifact have no preview ID requirement.
+        if (ids.Count == 0 || (ids.Count == 1 && ids[0].Name == "manifest")) return;
+        if (ids.Any(item => item.Value is null || !Regex.IsMatch(item.Value, @"\Acmp_[0-9a-f]{64}\z")))
+        {
+            errors.Add("Agent OS artifacts must contain a compilation_id with cmp_ and 64 lowercase hexadecimal digits.");
+            return;
+        }
+        var expected = ids[0].Value!;
+        foreach (var item in ids.Skip(1))
+        {
+            if (!StringComparer.Ordinal.Equals(expected, item.Value))
+            {
+                errors.Add($"{item.Name} compilation_id does not match {ids[0].Name}.");
+            }
         }
     }
 }

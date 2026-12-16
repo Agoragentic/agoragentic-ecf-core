@@ -1,5 +1,6 @@
 'use strict';
 
+const path = require('node:path');
 const { sha256 } = require('./core/hash');
 const { rankRecords } = require('./core/ranking');
 
@@ -122,7 +123,7 @@ function buildCodeIndex({ contextPacket, createdAt }) {
     };
 }
 
-function buildSourceManifest({ records, generatedRecords = [], walkState = {}, contextPacket, codeIndex, createdAt }) {
+function buildSourceManifest({ records, generatedRecords = [], walkState = {}, contextPacket, codeIndex, createdAt, projectRoot = null }) {
     const includedIds = new Set((contextPacket.sources || []).map((source) => source.id));
     const entries = records.map((record) => ({
         id: record.id,
@@ -154,6 +155,7 @@ function buildSourceManifest({ records, generatedRecords = [], walkState = {}, c
         schema_version: 'ecf-core.source-manifest.v1',
         generated_by: 'ecf-core',
         generated_at: createdAt,
+        project_root: projectRoot ? path.resolve(projectRoot) : null,
         entries,
         generated_artifacts_excluded: generated,
         summary: {

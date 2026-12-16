@@ -34,6 +34,7 @@ class CustomKeywordAdapter {
                 provenance: {
                     adapter: this.name,
                     source_kind: 'custom_keyword',
+                    virtual: true,
                     root: input.projectRoot,
                 },
             };

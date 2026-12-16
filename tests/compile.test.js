@@ -633,6 +633,8 @@ test('dotnet lane is artifact-compatible and keeps the public ECF boundary', () 
     assert.match(coreModels, /ecf-core\.manifest\.v1/);
     assert.match(coreModels, /ecf-core\.agent-os-handoff\.v1/);
     assert.match(coreModels, /ecf-core\.agent-os-import\.v1/);
+    assert.equal((coreModels.match(/JsonPropertyName\("compilation_id"\)/g) || []).length, 4);
+    assert.equal((coreModels.match(/CompilationId/g) || []).length >= 4, true);
     assert.match(coreModels, /LiveDeployAllowed/);
     assert.match(compiler, /LiveDeployAllowed = false/);
     assert.match(compiler, /ImportMode = "preview_only"/);
@@ -641,6 +643,9 @@ test('dotnet lane is artifact-compatible and keeps the public ECF boundary', () 
     assert.match(compiler, /review-required records were kept out of context-packet\.json/);
     assert.doesNotMatch(compiler, /allowed\.Concat\(reviewRequired\)/);
     assert.match(compiler, /DotNetSafetyPolicy\.DefaultBlockedPatterns/);
+    assert.match(compiler, /var compilationId = "cmp_" \+ StableHash/);
+    assert.equal((compiler.match(/CompilationId = compilationId/g) || []).length, 4);
+    assert.match(compiler, /private static string StableHash/);
 
     for (const pattern of ['bin/**', 'obj/**', '.vs/**', '*.pfx', '*.snk', '*.publishsettings']) {
         assert.match(safetyPolicy, new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));

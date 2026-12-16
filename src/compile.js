@@ -45,6 +45,10 @@ function rootSourcePath(sourcePath) {
     return String(sourcePath || '').split('#')[0];
 }
 
+function isVirtualSource(entry) {
+    return entry?.provenance?.virtual === true;
+}
+
 function looksLikeGeneratedMicroEcfFile(projectRoot, sourcePath, config) {
     const rootPath = rootSourcePath(sourcePath);
     if (!GENERATED_MICRO_ECF_ROOT_FILES.has(rootPath)) return false;
@@ -219,7 +223,12 @@ function buildDeploymentPreview({
     codeIndex = null,
     contextRouter = null,
     groundingSummary = null,
+    compilation_id = null,
 }) {
+    const identity = deriveCompilationId({ contextPacket, sourceMap, config, sourceManifest });
+    if (compilation_id !== null && compilation_id !== identity) {
+        throw new Error('compilation_id does not match the derived source evidence');
+    }
     const checks = buildReadinessChecks({ contextPacket, sourceMap, config });
     const contextIndexReadiness = buildContextIndexReadiness(contextIndexes, evidenceUnits);
     if (contextIndexReadiness) {
@@ -247,6 +256,7 @@ function buildDeploymentPreview({
         checks,
     });
     return {
+        compilation_id: identity,
         schema_version: 'ecf-core.deployment-preview.v1',
         mode: 'agent_os_preview',
         live_deploy_allowed: false,
@@ -276,6 +286,7 @@ function buildDeploymentPreview({
 
 function buildAgentOsHarness({ deploymentPreview }) {
     return {
+        compilation_id: deploymentPreview.compilation_id,
         schema_version: 'ecf-core.agent-os-harness.v1',
         generated_by: 'ecf-core',
         context_layer: 'ecf_core',
@@ -329,6 +340,7 @@ function buildAgentOsImport({ deploymentPreview }) {
     }
     if (deploymentPreview.artifacts.grounding_eval) requiredFiles.push(deploymentPreview.artifacts.grounding_eval);
     return {
+        compilation_id: deploymentPreview.compilation_id,
         schema_version: 'ecf-core.agent-os-import.v1',
         import_mode: 'preview_only',
         live_deploy_allowed: false,
@@ -507,6 +519,164 @@ function readJsonIfPresent(filePath, errors) {
     }
 }
 
+// Content identity is deliberately independent of creation time and local root.
+function compilationId(packet, policy, inventory) {
+    const entries = inventory.entries.map(e => [e.path, e.hash, e.classification, e.type, e.included_in_context_packet]);
+    entries.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b), 'en'));
+    return 'cmp_' + sha256(JSON.stringify([packet.packet_id, packet.scope, packet.policy,
+        packet.sources.map(e => [e.id, e.path, e.hash]), packet.citations, policy, entries]));
+}
+
+// Preview builders are also used by adapters that have not emitted a manifest yet.
+// Derive their identity from the same packet/policy/source fields, and never let a
+// caller-supplied string replace evidence-derived content identity.
+function deriveCompilationId({ contextPacket, sourceMap, config, sourceManifest = null }) {
+    const policy = buildPolicySummary(config);
+    if (sourceManifest && Array.isArray(sourceManifest.entries)) {
+        return compilationId(contextPacket, policy, sourceManifest);
+    }
+    const packetSourceIds = new Set((contextPacket?.sources || []).map(source => source.id));
+    const entries = (sourceMap?.sources || []).map(source => ({
+        path: source.path,
+        hash: source.hash,
+        classification: source.classification,
+        type: source.type,
+        included_in_context_packet: packetSourceIds.has(source.id),
+    }));
+    return compilationId(contextPacket, policy, { entries });
+}
+
+function compareSources(outDir, current) {
+    const unknown = { status: 'unknown' };
+    const files = inventory => {
+        const items = new Map();
+        for (const e of inventory.entries) {
+            if (e.classification !== 'allowed' || !e.included_in_context_packet || e.type === 'markdown_section' || /_summary$/.test(e.type || '') || isVirtualSource(e)) continue;
+            if (typeof e.path !== 'string' || !e.path || !e.hash || items.has(e.path)) return null;
+            items.set(e.path, e.hash);
+        }
+        return items;
+    };
+    try {
+        const load = name => {
+            const file = path.join(outDir, name + '.json');
+            const stat = fs.lstatSync(file);
+            if (!stat.isFile() || stat.size > 16 * 1024 * 1024) throw Error('No usable baseline');
+            return JSON.parse(fs.readFileSync(file, 'utf8'));
+        };
+        const base = load('manifest');
+        const old = load('source-manifest');
+        if (base.compilation_id !== compilationId(load('context-packet'), load('policy-summary'), old)) return unknown;
+        const before = files(old), now = files(current);
+        if (!before || !now) return unknown;
+        const added = [...now.keys()].filter(k => !before.has(k)).sort();
+        const removed = [...before.keys()].filter(k => !now.has(k)).sort();
+        const modified = [...now.keys()].filter(k => before.has(k) && before.get(k) !== now.get(k)).sort();
+        return {
+            status: added.length + removed.length + modified.length ? 'changed' : 'unchanged',
+            baseline: base.compilation_id, added, removed, modified,
+        };
+    } catch {
+        return unknown;
+    }
+}
+
+function currentSourceChanges(projectRoot, inventory) {
+    const changed = [], missing = [], unknown = [];
+    if (!projectRoot || !inventory || !Array.isArray(inventory.entries)) return { status: 'unknown' };
+    const root = path.resolve(projectRoot);
+    for (const entry of inventory.entries) {
+        if (entry.classification !== 'allowed' || !entry.included_in_context_packet || entry.type === 'markdown_section' || /_summary$/.test(entry.type || '') || isVirtualSource(entry)) continue;
+        if (typeof entry.path !== 'string' || !entry.path || path.isAbsolute(entry.path) || entry.path.includes('\\')) {
+            unknown.push(entry.path || '<missing-path>');
+            continue;
+        }
+        const file = path.resolve(root, entry.path);
+        const relative = path.relative(root, file);
+        if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+            unknown.push(entry.path);
+            continue;
+        }
+        try {
+            const stat = fs.lstatSync(file);
+            if (!stat.isFile() || stat.isSymbolicLink()) {
+                unknown.push(entry.path);
+                continue;
+            }
+            if (sha256(fs.readFileSync(file, 'utf8')) !== entry.hash) changed.push(entry.path);
+        } catch (error) {
+            if (error.code === 'ENOENT') missing.push(entry.path);
+            else unknown.push(entry.path);
+        }
+    }
+    if (unknown.length) return { status: 'unknown', unknown };
+    if (changed.length || missing.length) return { status: 'changed', added: [], removed: missing, modified: changed };
+    return { status: 'unchanged', added: [], removed: [], modified: [] };
+}
+
+function inspectCompilation(dir, errors, requirePreview = false) {
+    const read = name => readJsonIfPresent(path.join(dir, name + '.json'), errors);
+    const manifest = read('manifest');
+    if (manifest?.schema_version !== 'ecf-core.manifest.v1') errors.push('Invalid compilation manifest');
+    const id = manifest?.compilation_id;
+    // Older imports have no shared identity. Regenerate before calling a preview ready.
+    if (!id || !/^cmp_[0-9a-f]{64}$/.test(id)) {
+        errors.push('Compilation identity unavailable. Compile again with the current CLI.');
+        return { compilation_id: null, source_changes: { status: 'unknown' } };
+    }
+    try {
+        const packet = read('context-packet');
+        const inventory = read('source-manifest');
+        const projectRoot = manifest?.project_root;
+        const outputRoot = manifest?.out_dir;
+        if (typeof projectRoot !== 'string' || !path.isAbsolute(projectRoot) ||
+            typeof outputRoot !== 'string' || path.resolve(outputRoot) !== path.resolve(dir) ||
+            (inventory.project_root && path.resolve(inventory.project_root) !== path.resolve(projectRoot))) {
+            errors.push('Compilation project and artifact roots are not bound to this artifact directory.');
+        }
+        const included = inventory.entries.filter(e => e.included_in_context_packet);
+        const ids = included.map(e => e.id);
+        const packetIds = packet.sources.map(e => e.id);
+        const citationIds = packet.citations.map(e => e.source_id);
+        const byId = new Map(included.map(e => [e.id, e]));
+        if (ids.some((id, i) => !id || ids.indexOf(id) !== i) ||
+            packetIds.some((id, i) => !id || packetIds.indexOf(id) !== i) ||
+            citationIds.some((id, i) => !id || citationIds.indexOf(id) !== i) ||
+            packet.sources.length !== byId.size || packet.citations.length !== byId.size ||
+            packetIds.some(id => !byId.has(id)) || included.some(e => !packetIds.includes(e.id)) ||
+            packet.sources.some((s, i) => {
+                const e = byId.get(s.id), c = packet.citations[i];
+                return !e || e.classification !== 'allowed' || s.path !== e.path || s.hash !== e.hash ||
+                    c.source_id !== s.id || c.path !== s.path;
+            }) || id !== compilationId(packet, read('policy-summary'), inventory)) {
+            errors.push('Packet, citations or source inventory differ from this compilation.');
+        }
+    } catch { errors.push('Cannot match compilation sources.'); }
+    if (requirePreview || manifest.files?.agent_os_import || manifest.files?.deployment_preview || manifest.files?.agent_os_harness) {
+        if (!manifest.files?.agent_os_import || !manifest.files?.deployment_preview || !manifest.files?.agent_os_harness) {
+            errors.push('Compile with --agent-os before preview.');
+        }
+        for (const name of ['agent-os-import', 'agent-os-harness', 'deployment-preview']) {
+            const artifact = read(name);
+            if (artifact?.schema_version !== 'ecf-core.' + name + '.v1' || artifact.compilation_id !== id) {
+                errors.push(name + '.json does not belong to this compilation');
+            }
+        }
+    }
+    const inventory = readJsonIfPresent(path.join(dir, 'source-manifest.json'), errors);
+    const liveChanges = currentSourceChanges(manifest?.project_root, inventory);
+    if (liveChanges.status !== 'unchanged') {
+        errors.push(liveChanges.status === 'changed'
+            ? 'Source files changed since this compilation; recompile before preview.'
+            : 'Current source files could not be verified against this compilation.');
+    }
+    return {
+        compilation_id: id,
+        source_changes: manifest.source_changes || liveChanges,
+        current_source_changes: liveChanges,
+    };
+}
+
 function validateCompiledArtifacts(artifactDir) {
     const errors = [];
     const contextPacket = readJsonIfPresent(path.join(artifactDir, 'context-packet.json'), errors);
@@ -590,6 +760,7 @@ function validateCompiledArtifacts(artifactDir) {
     }
 
     return {
+        ...inspectCompilation(artifactDir, errors),
         ok: errors.length === 0,
         artifact_dir: artifactDir,
         errors,
@@ -692,6 +863,7 @@ async function compileProject(options = {}) {
         walkState,
         contextPacket,
         codeIndex,
+        projectRoot,
         createdAt,
     });
     const contextRouter = buildContextRouter({
@@ -701,6 +873,8 @@ async function compileProject(options = {}) {
         createdAt,
     });
 
+    const identity = compilationId(contextPacket, policySummary, sourceManifest);
+    const sourceChanges = compareSources(outDir, sourceManifest);
     const contextPacketPath = path.join(outDir, 'context-packet.json');
     const sourceMapPath = path.join(outDir, 'source-map.json');
     const policySummaryPath = path.join(outDir, 'policy-summary.json');
@@ -731,6 +905,7 @@ async function compileProject(options = {}) {
             sourceManifest,
             codeIndex,
             contextRouter,
+            compilation_id: identity,
         });
         agentOsHarness = buildAgentOsHarness({ deploymentPreview });
         agentOsImport = buildAgentOsImport({ deploymentPreview });
@@ -757,6 +932,8 @@ async function compileProject(options = {}) {
 
     const manifest = {
         schema_version: 'ecf-core.manifest.v1',
+        compilation_id: identity,
+        source_changes: sourceChanges,
         created_at: createdAt,
         project_root: projectRoot,
         out_dir: outDir,
@@ -823,6 +1000,7 @@ async function compileProject(options = {}) {
 }
 
 module.exports = {
+    inspectCompilation,
     buildAgentOsHarness,
     buildAgentOsHandoff,
     buildAgentOsImport,

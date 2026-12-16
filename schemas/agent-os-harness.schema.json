@@ -3,9 +3,10 @@
   "$id": "https://schemas.agoragentic.com/ecf-core/agent-os-harness.v1.json",
   "title": "ECF Core Agent OS Harness Export",
   "type": "object",
-  "required": ["schema_version", "generated_by", "context_layer", "artifacts", "boundary", "readiness"],
+  "required": ["compilation_id", "schema_version", "generated_by", "context_layer", "artifacts", "boundary", "readiness"],
   "additionalProperties": false,
   "properties": {
+    "compilation_id": { "type": "string", "pattern": "^cmp_[0-9a-f]{64}$" },
     "schema_version": { "const": "ecf-core.agent-os-harness.v1" },
     "generated_by": { "const": "ecf-core" },
     "context_layer": { "const": "ecf_core" },

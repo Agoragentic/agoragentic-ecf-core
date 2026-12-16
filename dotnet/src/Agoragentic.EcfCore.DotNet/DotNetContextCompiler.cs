@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Agoragentic.EcfCore.Artifacts;
 using Agoragentic.EcfCore.IO;
 using Agoragentic.EcfCore.DotNet.Policy;
@@ -22,7 +23,13 @@ public sealed class DotNetContextCompiler
     public async Task<EcfArtifactSet> CompileAsync(string projectRoot, bool emitAgentOs, CancellationToken cancellationToken = default)
     {
         var root = Path.GetFullPath(projectRoot);
-        var records = Scan(root).ToArray();
+        var records = await Task.Run(() => Scan(root)
+            .OrderBy(record => record.Path, StringComparer.Ordinal)
+            .ThenBy(record => record.Id, StringComparer.Ordinal)
+            .ThenBy(record => record.Type, StringComparer.Ordinal)
+            .ThenBy(record => record.Classification, StringComparer.Ordinal)
+            .ThenBy(record => record.Summary, StringComparer.Ordinal)
+            .ToArray(), cancellationToken).ConfigureAwait(false);
         var allowed = records.Where(record => record.Classification == "allowed").ToArray();
         var reviewRequired = records.Where(record => record.Classification == "review_required").ToArray();
         var sources = allowed.Select(ToContextSource).ToArray();
@@ -36,12 +43,11 @@ public sealed class DotNetContextCompiler
                 Summary = ".NET safety policy blocks this path pattern by default.",
             }))
             .ToArray();
-
         var policy = new PolicySummary
         {
-            AllowedSources = allowed.Select(record => record.Path).Distinct().Order().ToArray(),
+            AllowedSources = allowed.Select(record => record.Path).Distinct().Order(StringComparer.Ordinal).ToArray(),
             BlockedSources = DotNetSafetyPolicy.DefaultBlockedPatterns,
-            ReviewRequired = reviewRequired.Select(record => record.Path).Concat(DotNetSafetyPolicy.ReviewRequiredPatterns).Distinct().Order().ToArray(),
+            ReviewRequired = reviewRequired.Select(record => record.Path).Concat(DotNetSafetyPolicy.ReviewRequiredPatterns).Distinct().Order(StringComparer.Ordinal).ToArray(),
             ToolLimits = new ToolLimits { NetworkAllowed = false, WriteAllowed = false, MaxCalls = 4 },
             Handoff = new HandoffPolicy { AgentOsPreviewAllowed = true, LiveDeployAllowed = false },
         };
@@ -58,6 +64,20 @@ public sealed class DotNetContextCompiler
                 ReviewRequired = policy.ReviewRequired,
             },
         };
+        // .NET has an explicit identity domain.  PacketId contains a root-bound
+        // diagnostic identifier, so it is deliberately excluded from this
+        // content identity; the same relative inputs must compile identically
+        // from different checkout roots and this ID is not comparable to JS ECF.
+        var compilationIdentity = new
+        {
+            domain = "ecf-core.dotnet.compilation.v1",
+            scope = contextPacket.Scope,
+            sources = contextPacket.Sources.Select(source => new { source.Id, source.Path, source.Hash, source.Type }),
+            citations = contextPacket.Citations.Select(citation => new { citation.SourceId, citation.Path }),
+            policy,
+            source_map = sourceMapEntries.Select(entry => new { entry.Id, entry.Path, entry.Type, entry.Classification }),
+        };
+        var compilationId = "cmp_" + StableHash(JsonSerializer.Serialize(compilationIdentity));
         var checks = new[]
         {
             new PreviewCheck
@@ -107,6 +127,7 @@ public sealed class DotNetContextCompiler
             policy,
             new EcfManifest
             {
+                CompilationId = compilationId,
                 Counts = new ManifestCounts
                 {
                     AllowedSources = allowed.Length,
@@ -114,11 +135,12 @@ public sealed class DotNetContextCompiler
                     BlockedPatterns = DotNetSafetyPolicy.DefaultBlockedPatterns.Count,
                 },
             },
-            emitAgentOs ? new DeploymentPreview { Mode = "agent_os_preview", LiveDeployAllowed = false, Checks = checks, Artifacts = artifacts } : null,
+            emitAgentOs ? new DeploymentPreview { CompilationId = compilationId, Mode = "agent_os_preview", LiveDeployAllowed = false, Checks = checks, Artifacts = artifacts } : null,
             emitAgentOs ? new AgentOsHandoff { AgentOsPreview = new AgentOsPreviewPolicy { Allowed = true, LiveDeployAllowed = false }, Boundary = new HarnessBoundary() } : null,
-            emitAgentOs ? new AgentOsHarness { Artifacts = artifacts, Readiness = new HarnessReadiness { LiveDeployAllowed = false, Checks = checks } } : null,
+            emitAgentOs ? new AgentOsHarness { CompilationId = compilationId, Artifacts = artifacts, Readiness = new HarnessReadiness { LiveDeployAllowed = false, Checks = checks } } : null,
             emitAgentOs ? new AgentOsImport
             {
+                CompilationId = compilationId,
                 ImportMode = "preview_only",
                 LiveDeployAllowed = false,
                 RequiredFiles = requiredFiles,
@@ -170,7 +192,12 @@ public sealed class DotNetContextCompiler
 
     private static string StableId(string value)
     {
+        return StableHash(value)[..16];
+    }
+
+    private static string StableHash(string value)
+    {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(value));
-        return Convert.ToHexString(hash)[..16].ToLowerInvariant();
+        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 }

@@ -189,6 +189,12 @@ async function main() {
         } else {
             console.log(`Agent OS preview import: ${report.ok ? 'ready' : 'not ready'}`);
             console.log(`Artifact dir: ${report.artifact_dir}`);
+            console.log('Compilation ' + (report.compilation_id || 'unverified'));
+            const changes = report.source_changes;
+            if (!changes || changes.status === 'unknown') console.log('No verified baseline for comparison.');
+            else for (const kind of ['added','removed','modified']) {
+                if (Array.isArray(changes[kind])) console.log(kind + ' (' + changes[kind].length + ') ' + changes[kind].slice(0,10).join(', '));
+            }
             console.log(`Boundary safe: ${report.boundary_safe}`);
             if (report.errors.length) {
                 console.log('Errors:');

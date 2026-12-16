@@ -73,11 +73,17 @@ class MarkdownDocsAdapter extends ContextAdapter {
                 ].join('\n').trim());
                 const baseSlug = slug(safeHeading);
                 let sectionSlug = baseSlug;
+                let suffix = 1;
                 if (safeHeading !== section.heading) {
                     // Redaction can collapse different headings. Keep citations
                     // distinct without including a credential or its hash.
-                    let suffix = 1;
                     while (reservedSlugs.has(sectionSlug) || usedSlugs.has(sectionSlug)) {
+                        sectionSlug = `${baseSlug}-${suffix++}`;
+                    }
+                } else {
+                    // Ordinary repeated headings need stable, distinct section
+                    // paths too; otherwise their source IDs collide.
+                    while (usedSlugs.has(sectionSlug)) {
                         sectionSlug = `${baseSlug}-${suffix++}`;
                     }
                 }
