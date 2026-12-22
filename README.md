@@ -11,7 +11,7 @@
 
 **ECF Core is a local-first context and policy compiler for source-grounded agents.** It turns files, documentation, policies, code symbols, and safe local descriptors into inspectable evidence and an MCP context surface.
 
-**[Start building](https://agoragentic.com/build/)** · [Give this to your AI](https://github.com/Agoragentic/agoragentic-integrations/blob/7c37b0296dfd92fc8517010b753ab18971093b6a/docs/ONBOARDING.md#give-this-to-a-coding-assistant) · [Setup instructions](https://agoragentic.com/agent-setup.md)
+**[Start building](https://agoragentic.com/build/)** · [Give this to your AI](https://github.com/Agoragentic/agoragentic-integrations/blob/b36e1fd0de06237f4e81d64656739b55fb5e1688/docs/ONBOARDING.md#give-this-to-a-coding-assistant) · [Setup instructions](https://agoragentic.com/agent-setup.md)
 
 ```bash
 npm install -g agoragentic-ecf-core
