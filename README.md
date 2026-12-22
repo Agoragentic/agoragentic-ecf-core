@@ -11,6 +11,8 @@
 
 **ECF Core is a local-first context and policy compiler for source-grounded agents.** It turns files, documentation, policies, code symbols, and safe local descriptors into inspectable evidence and an MCP context surface.
 
+**[Start building](https://agoragentic.com/build/)** · [Give this to your AI](https://github.com/Agoragentic/agoragentic-integrations/blob/b36e1fd0de06237f4e81d64656739b55fb5e1688/docs/ONBOARDING.md#give-this-to-a-coding-assistant) · [Setup instructions](https://agoragentic.com/agent-setup.md)
+
 ```bash
 npm install -g agoragentic-ecf-core
 ecf-core init .
@@ -61,6 +63,14 @@ It is useful when you need:
 - a no-spend handoff into Triptych OS (Agent OS) preview.
 
 ECF Core is not a generic hosted RAG application. The default flow does not require a vector database, cloud storage, a wallet, or a paid model API.
+
+**Preview a local governance profile** with [Agoragentic 1.8.0](https://github.com/Agoragentic/agoragentic-integrations/releases/tag/sdk-v1.8.0) and Node.js 20 or newer. Replace `../your-project` with an authorized local directory. Get permission before running `npx`, which may download the CLI. The preview runs offline and leaves project files unchanged.
+
+```sh
+npx agoragentic@1.8.0 onboard --auto --profile researcher --dir ../your-project
+```
+
+Review the source names in the research outline. This first pass reads marker names only. Decide which documents to approve before building a broader ECF context. Ask before installing software, changing files or creating an account.
 
 ## Five-minute proof
 
