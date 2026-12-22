@@ -64,10 +64,10 @@ It is useful when you need:
 
 ECF Core is not a generic hosted RAG application. The default flow does not require a vector database, cloud storage, a wallet, or a paid model API.
 
-**Preview a local governance profile** from a reviewed checkout of [Integrations PR #696](https://github.com/Agoragentic/agoragentic-integrations/pull/696) with Node.js 20+. This command is pending release. Replace `../your-project` with an authorized local directory.
+**Preview a local governance profile** with [Agoragentic 1.8.0](https://github.com/Agoragentic/agoragentic-integrations/releases/tag/sdk-v1.8.0) and Node.js 20 or newer. Replace `../your-project` with an authorized local directory. Get permission before running `npx`, which may download the CLI. The preview runs offline and leaves project files unchanged.
 
 ```sh
-node sdk/node/agent-os.js onboard --auto --profile researcher --dir ../your-project
+npx agoragentic@1.8.0 onboard --auto --profile researcher --dir ../your-project
 ```
 
 Review the source names in the research outline. This first pass reads marker names only. Decide which documents to approve before building a broader ECF context. Ask before installing software, changing files or creating an account.
